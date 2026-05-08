@@ -19,6 +19,7 @@
 ```text
 novel-kit/
 ├── skills/
+│   ├── novel-router/
 │   ├── novel-consistency/
 │   ├── novel-write/
 │   ├── novel-de-ai/
@@ -87,6 +88,7 @@ python3 tools/novelkit.py upgrade /absolute/path/to/project --force
 ## 新项目会得到什么
 
 - 一个按 `outline / chapters / notes / scripts` 分层的项目骨架。
+- 一个总入口路由 skill：`novel-router`
 - 一套章节闭环模板：`prewrite -> scene_cards -> draft -> review -> retro`。
 - 一套可复用的小说写作 skills。
 - 一个轻量 CLI：`scripts/novelctl.py`。
@@ -96,10 +98,11 @@ python3 tools/novelkit.py upgrade /absolute/path/to/project --force
 ## 推荐工作流
 
 1. 在 `outline/` 里先把核心合同、人物、世界、章纲补齐。
-2. 用 `.trae/skills/novel-consistency` 做设定和结构统筹。
-3. 开始写某章时，用 `.trae/skills/novel-write` 按五件套走闭环。
-4. 写完正文后，用 `.trae/skills/novel-de-ai` 做去 AI 味处理。
-5. 章节确认后，用 `.trae/skills/novel-state` 或 `scripts/novelctl.py` 刷新状态层。
+2. 如果你只是笼统地说“写大纲 / 继续这本书 / 帮我推进一下”，优先让 AI 先经过 `.trae/skills/novel-router`。
+3. 做设定和结构统筹时，用 `.trae/skills/novel-consistency`。
+4. 开始写某章时，用 `.trae/skills/novel-write` 按五件套走闭环。
+5. 写完正文后，用 `.trae/skills/novel-de-ai` 做去 AI 味处理。
+6. 章节确认后，用 `.trae/skills/novel-state` 或 `scripts/novelctl.py` 刷新状态层。
 
 ## 如何更新这个 kit
 

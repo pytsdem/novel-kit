@@ -2,6 +2,7 @@
   "kit_name": "novel-kit",
   "project_root": "skeleton",
   "skill_links": {
+    ".trae/skills/novel-router": "skills/novel-router",
     ".trae/skills/novel-consistency": "skills/novel-consistency",
     ".trae/skills/novel-write": "skills/novel-write",
     ".trae/skills/novel-de-ai": "skills/novel-de-ai",

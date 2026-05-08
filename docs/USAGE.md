@@ -52,12 +52,31 @@ python3 tools/novelkit.py init-here --name "书名" --brief "一句话设想"
 - `scripts/novelctl.py`：本地轻量 CLI。
 - `.trae/skills/`：从 `kit` 接入的技能入口。
 
+其中建议把：
+
+- `.trae/skills/novel-router`
+
+当成总入口。也就是说，如果你只是跟 AI 说：
+
+- `写大纲`
+- `继续这本书`
+- `帮我推进一下`
+- `整理这本小说`
+
+AI 应该先让 `novel-router` 判断任务类型，再切到：
+
+- `novel-consistency`
+- `novel-write`
+- `novel-de-ai`
+- `novel-state`
+
 推荐顺序：
 
 1. 先补 `outline/00_core` 与 `outline/03_plot/chapter_plan.md`
-2. 再补人物、关系、地图、暗线
-3. 再按章节模板往下写
-4. 每章写完后执行：
+2. 如果你的说法比较笼统，先经过 `novel-router`
+3. 再补人物、关系、地图、暗线
+4. 再按章节模板往下写
+5. 每章写完后执行：
 
 ```bash
 python3 scripts/novelctl.py refresh
