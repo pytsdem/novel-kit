@@ -45,37 +45,43 @@ novel-kit/
 - `skills` 在项目里以符号链接接入，更新 `kit` 后所有项目都能一起受益。
 - `skeleton` 在新项目里以普通文件复制，允许项目内继续自由演化。
 - `upgrade` 默认只覆盖“项目里没改过”的文件；改过的文件会跳过并提示人工处理。
+- `README / premise / theme / storylines` 这几个用户起手就会改的核心文件，默认按用户文件对待，`sync-here` 不会主动覆盖。
 - 小说正文、个人设定、运行中的章节内容，永远不由 `kit` 自动覆盖。
 
-## 快速开始
+## 最简单用法
 
-1. 克隆或更新这个仓库。
-2. 用工具初始化新小说项目：
+你以后几乎可以只记两句话，对 AI 说就行。
+
+1. 在一个空文件夹里说：
+   `用这个 kit 帮我新建一个小说框架：这里写你的小说设想`
+2. 在一个已经接入过 `kit` 的项目里说：
+   `帮我更新依赖，把 skill 和缺的骨架补上`
+
+如果 AI 需要落到命令，对应的就是：
 
 ```bash
-python3 tools/novelkit.py new /absolute/path/to/my-novel --name "我的新小说"
-```
-
-3. 进入新项目后开始填设定、写章纲、写正文。
-4. 当你更新了 `novel-kit` 后，在项目里执行检查或升级：
-
-```bash
-python3 /path/to/novel-kit/tools/novelkit.py check /absolute/path/to/my-novel
-python3 /path/to/novel-kit/tools/novelkit.py upgrade /absolute/path/to/my-novel
+python3 /path/to/novel-kit/tools/novelkit.py init-here --name "书名" --brief "这里写小说设想"
+python3 /path/to/novel-kit/tools/novelkit.py sync-here
 ```
 
 ## 核心命令
 
 ```bash
 python3 tools/novelkit.py new /absolute/path/to/project --name "书名"
+python3 tools/novelkit.py init-here --name "书名" --brief "一句话设想"
 python3 tools/novelkit.py check /absolute/path/to/project
+python3 tools/novelkit.py check-here
 python3 tools/novelkit.py upgrade /absolute/path/to/project
+python3 tools/novelkit.py sync-here
 python3 tools/novelkit.py upgrade /absolute/path/to/project --force
 ```
 
 - `new`：创建一个全新的小说项目骨架，并把 `.trae/skills` 链到当前 `kit`。
+- `init-here`：直接把“当前目录”初始化成小说项目，适合你先建一个空文件夹，再让 AI 一句话开书。
 - `check`：检查项目当前安装的 `kit` 版本、skills 链接状态，以及哪些受管文件已经被本地修改。
+- `check-here`：检查当前目录下这个项目的状态。
 - `upgrade`：把 `kit` 的最新骨架安全同步到项目；默认跳过本地已改文件。
+- `sync-here`：修复当前目录下项目的 skill 链接，并补回缺失的骨架文件。
 - `upgrade --force`：强制覆盖受管文件，仅在你明确知道自己要重置模板时使用。
 
 ## 新项目会得到什么
@@ -85,6 +91,7 @@ python3 tools/novelkit.py upgrade /absolute/path/to/project --force
 - 一套可复用的小说写作 skills。
 - 一个轻量 CLI：`scripts/novelctl.py`。
 - 一个锁文件：`.novelkit-lock.json`，用于记录当前项目安装的 `kit` 版本和文件哈希。
+- 如果你提供了 `--brief`，还会自动把这段设想先写进 `premise / theme / storylines / README`。
 
 ## 推荐工作流
 

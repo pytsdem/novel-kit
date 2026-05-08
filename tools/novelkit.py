@@ -16,6 +16,13 @@ MANIFEST_PATH = KIT_ROOT / 'manifest.json'
 VERSION_PATH = KIT_ROOT / 'VERSION'
 LOCK_FILE = '.novelkit-lock.json'
 TEXT_EXTENSIONS = {'.md', '.py', '.json', '.txt', '.yml', '.yaml', '.toml', '.gitignore'}
+ALLOWED_EXISTING_ITEMS = {'.git'}
+DEFAULT_USER_OWNED_FILES = {
+    'README.md',
+    'outline/00_core/premise.md',
+    'outline/00_core/theme.md',
+    'outline/03_plot/storylines.md',
+}
 
 
 @dataclass
@@ -81,9 +88,13 @@ def render_content(path: Path, project_title: str) -> bytes:
     return raw
 
 
-def ensure_directory_empty(path: Path) -> None:
-    if path.exists() and any(path.iterdir()):
-        raise NovelKitError(f'目标目录不为空: {path}')
+def ensure_directory_ready_for_init(path: Path) -> None:
+    if not path.exists():
+        return
+    disallowed = [item.name for item in path.iterdir() if item.name not in ALLOWED_EXISTING_ITEMS]
+    if disallowed:
+        joined = ', '.join(sorted(disallowed))
+        raise NovelKitError(f'当前目录不是空目录，不能直接初始化：{path}；发现 {joined}')
 
 
 def load_lock(project_root: Path) -> dict:
@@ -109,11 +120,10 @@ def ensure_skill_links(project_root: Path) -> Dict[str, str]:
         target_path = KIT_ROOT / target_relative
         link_path.parent.mkdir(parents=True, exist_ok=True)
         if link_path.exists() or link_path.is_symlink():
-            if link_path.is_symlink() or link_path.is_file() or link_path.is_dir():
-                if link_path.is_dir() and not link_path.is_symlink():
-                    shutil.rmtree(link_path)
-                else:
-                    link_path.unlink()
+            if link_path.is_dir() and not link_path.is_symlink():
+                shutil.rmtree(link_path)
+            else:
+                link_path.unlink()
         link_path.symlink_to(relative_symlink_target(link_path, target_path))
         result[link_relative] = str(target_path)
     return result
@@ -139,20 +149,67 @@ def make_lock(project_root: Path, project_title: str, managed_files: Dict[str, s
         'project_title': project_title,
         'managed_files': managed_files,
         'skill_links': skill_links,
+        'user_owned_files': sorted(DEFAULT_USER_OWNED_FILES),
     }
+
+
+def fill_placeholder(path: Path, marker: str, value: str) -> None:
+    if not value:
+        return
+    if not path.exists():
+        return
+    text = read_text(path)
+    text = text.replace(marker, value)
+    write_text(path, text)
+
+
+def seed_brief(project_root: Path, brief: str) -> None:
+    cleaned = brief.strip()
+    if not cleaned:
+        return
+    fill_placeholder(project_root / 'outline/00_core/premise.md', '## 一句话故事', f'## 一句话故事\n\n{cleaned}')
+    fill_placeholder(project_root / 'outline/00_core/theme.md', '## 主命题', f'## 主命题\n\n- 从这段设想里提炼主命题：{cleaned}')
+    fill_placeholder(project_root / 'outline/03_plot/storylines.md', '## 主线', f'## 主线\n\n- 根据这段设想先展开主线：{cleaned}')
+    readme = project_root / 'README.md'
+    if readme.exists():
+        text = read_text(readme).rstrip() + f'\n\n## 启动简述\n\n{cleaned}\n'
+        write_text(readme, text)
+
+
+def initialize_project(project_root: Path, project_title: str, brief: str) -> None:
+    project_root.mkdir(parents=True, exist_ok=True)
+    ensure_directory_ready_for_init(project_root)
+    managed_files = install_skeleton(project_root, project_title)
+    skill_links = ensure_skill_links(project_root)
+    seed_brief(project_root, brief)
+    if brief:
+        managed_files['README.md'] = file_sha256(project_root / 'README.md')
+        managed_files['outline/00_core/premise.md'] = file_sha256(project_root / 'outline/00_core/premise.md')
+        managed_files['outline/00_core/theme.md'] = file_sha256(project_root / 'outline/00_core/theme.md')
+        managed_files['outline/03_plot/storylines.md'] = file_sha256(project_root / 'outline/03_plot/storylines.md')
+    save_lock(project_root, make_lock(project_root, project_title, managed_files, skill_links))
 
 
 def cmd_new(args: argparse.Namespace) -> None:
     project_root = Path(args.project_root).resolve()
     project_title = args.name or project_root.name
-    project_root.mkdir(parents=True, exist_ok=True)
-    ensure_directory_empty(project_root)
-    managed_files = install_skeleton(project_root, project_title)
-    skill_links = ensure_skill_links(project_root)
-    save_lock(project_root, make_lock(project_root, project_title, managed_files, skill_links))
+    initialize_project(project_root, project_title, args.brief or '')
     print(f'Created project: {project_root}')
     print(f'Project title: {project_title}')
     print(f'Installed kit version: {version()}')
+    if args.brief:
+        print('Seeded premise/theme/storylines from the provided brief.')
+
+
+def cmd_init_here(args: argparse.Namespace) -> None:
+    project_root = Path.cwd().resolve()
+    project_title = args.name or project_root.name
+    initialize_project(project_root, project_title, args.brief or '')
+    print(f'Initialized current directory: {project_root}')
+    print(f'Project title: {project_title}')
+    print(f'Installed kit version: {version()}')
+    if args.brief:
+        print('Seeded premise/theme/storylines from the provided brief.')
 
 
 def classify_file(project_root: Path, relative_path: str, recorded_hash: str) -> Tuple[str, str | None]:
@@ -209,12 +266,19 @@ def cmd_check(args: argparse.Namespace) -> None:
     print(f'Summary: clean={clean}, modified={modified}, missing={missing}')
 
 
+def cmd_check_here(_: argparse.Namespace) -> None:
+    class Args:
+        project_root = str(Path.cwd().resolve())
+    cmd_check(Args())
+
+
 def upgrade_files(project_root: Path, lock: dict, force: bool) -> Tuple[List[str], List[str], List[str]]:
     project_title = lock.get('project_title', project_root.name)
     new_hashes = dict(lock['managed_files'])
     upgraded: List[str] = []
     skipped: List[str] = []
     restored: List[str] = []
+    user_owned = set(lock.get('user_owned_files', []))
     current_entries = {entry.relative_path: entry for entry in iter_skeleton_files()}
 
     for relative_path, entry in current_entries.items():
@@ -229,6 +293,10 @@ def upgrade_files(project_root: Path, lock: dict, force: bool) -> Tuple[List[str
             restored.append(relative_path)
             continue
         current_hash = file_sha256(destination)
+        if not force and relative_path in user_owned:
+            new_hashes[relative_path] = current_hash
+            skipped.append(relative_path)
+            continue
         if force or recorded_hash is None or current_hash == recorded_hash:
             destination.write_bytes(new_payload)
             new_hashes[relative_path] = new_hash
@@ -243,11 +311,10 @@ def upgrade_files(project_root: Path, lock: dict, force: bool) -> Tuple[List[str
     return upgraded, skipped, restored
 
 
-def cmd_upgrade(args: argparse.Namespace) -> None:
-    project_root = Path(args.project_root).resolve()
+def run_upgrade(project_root: Path, force: bool) -> None:
     lock = load_lock(project_root)
     skill_links = ensure_skill_links(project_root)
-    upgraded, skipped, restored = upgrade_files(project_root, lock, args.force)
+    upgraded, skipped, restored = upgrade_files(project_root, lock, force)
     lock['skill_links'] = skill_links
     save_lock(project_root, lock)
     print(f'Upgraded project: {project_root}')
@@ -272,6 +339,16 @@ def cmd_upgrade(args: argparse.Namespace) -> None:
             print(f'  - {item}')
 
 
+def cmd_upgrade(args: argparse.Namespace) -> None:
+    project_root = Path(args.project_root).resolve()
+    run_upgrade(project_root, args.force)
+
+
+def cmd_sync_here(args: argparse.Namespace) -> None:
+    project_root = Path.cwd().resolve()
+    run_upgrade(project_root, args.force)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description='novel-kit project bootstrap and upgrade tool')
     subparsers = parser.add_subparsers(dest='command', required=True)
@@ -279,16 +356,29 @@ def build_parser() -> argparse.ArgumentParser:
     new = subparsers.add_parser('new', help='Create a new novel project from the kit skeleton')
     new.add_argument('project_root', help='Absolute path to the new project directory')
     new.add_argument('--name', help='Project display name written into README')
+    new.add_argument('--brief', help='Optional one-paragraph novel brief used to seed premise files')
     new.set_defaults(func=cmd_new)
+
+    init_here = subparsers.add_parser('init-here', help='Initialize the current directory as a new novel project')
+    init_here.add_argument('--name', help='Project display name written into README')
+    init_here.add_argument('--brief', help='Optional one-paragraph novel brief used to seed premise files')
+    init_here.set_defaults(func=cmd_init_here)
 
     check = subparsers.add_parser('check', help='Check managed files and skill links for a project')
     check.add_argument('project_root', help='Absolute path to an existing novel project')
     check.set_defaults(func=cmd_check)
 
+    check_here = subparsers.add_parser('check-here', help='Check the current directory project status')
+    check_here.set_defaults(func=cmd_check_here)
+
     upgrade = subparsers.add_parser('upgrade', help='Upgrade a project to the latest kit version')
     upgrade.add_argument('project_root', help='Absolute path to an existing novel project')
     upgrade.add_argument('--force', action='store_true', help='Overwrite locally modified managed files')
     upgrade.set_defaults(func=cmd_upgrade)
+
+    sync_here = subparsers.add_parser('sync-here', help='Repair skill links and restore missing scaffold files in the current directory')
+    sync_here.add_argument('--force', action='store_true', help='Overwrite locally modified managed files')
+    sync_here.set_defaults(func=cmd_sync_here)
     return parser
 
 
