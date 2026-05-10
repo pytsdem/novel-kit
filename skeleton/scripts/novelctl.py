@@ -13,12 +13,70 @@ NOTES_DIR = ROOT / "notes"
 CHAPTERS_DIR = ROOT / "chapters"
 OUTLINE_DIR = ROOT / "outline"
 
-COMMIT_FILE = NOTES_DIR / "chapter_commits.md"
-DASHBOARD_FILE = NOTES_DIR / "dashboard.md"
-RAG_INDEX_FILE = NOTES_DIR / "rag_index.md"
-STORY_STATE_FILE = NOTES_DIR / "story_state.md"
-MEMORY_FILE = NOTES_DIR / "memory_scratchpad.md"
-HOOK_DEBTS_FILE = NOTES_DIR / "hook_debts.md"
+LEGACY_CHAPTER_FILES = {
+    "写前任务书.md": "prewrite.md",
+    "场景卡.md": "scene_cards.md",
+    "正文.md": "draft.md",
+    "审稿.md": "review.md",
+    "复盘.md": "retro.md",
+}
+LEGACY_NOTES_FILES = {
+    "章节提交日志.md": "chapter_commits.md",
+    "写作面板.md": "dashboard.md",
+    "检索索引.md": "rag_index.md",
+    "故事状态.md": "story_state.md",
+    "短期记忆.md": "memory_scratchpad.md",
+    "伏笔债务表.md": "hook_debts.md",
+}
+LEGACY_OUTLINE_FILES = {
+    ("03_plot", "章节计划.md"): "chapter_plan.md",
+    ("02_characters", "人物卡.md"): "characters.md",
+    ("02_characters", "关系图.md"): "relationship_map.md",
+    ("03_plot", "支线.md"): "secondary_arcs.md",
+    ("00_core", "故事前提.md"): "premise.md",
+}
+
+
+def prefer_existing(base: Path, preferred: str, legacy: str | None = None) -> Path:
+    preferred_path = base / preferred
+    if preferred_path.exists():
+        return preferred_path
+    if legacy:
+        legacy_path = base / legacy
+        if legacy_path.exists():
+            return legacy_path
+    return preferred_path
+
+
+def outline_file(*parts: str) -> Path:
+    directory = OUTLINE_DIR.joinpath(*parts[:-1])
+    preferred = parts[-1]
+    legacy = LEGACY_OUTLINE_FILES.get((str(Path(*parts[:-1])), preferred))
+    return prefer_existing(directory, preferred, legacy)
+
+
+def chapter_file(chapter_dir: Path, preferred: str) -> Path:
+    return prefer_existing(chapter_dir, preferred, LEGACY_CHAPTER_FILES.get(preferred))
+
+
+PREWRITE_FILE = "写前任务书.md"
+SCENE_CARDS_FILE = "场景卡.md"
+DRAFT_FILE = "正文.md"
+REVIEW_FILE = "审稿.md"
+RETRO_FILE = "复盘.md"
+
+COMMIT_FILE = prefer_existing(NOTES_DIR, "章节提交日志.md", LEGACY_NOTES_FILES["章节提交日志.md"])
+DASHBOARD_FILE = prefer_existing(NOTES_DIR, "写作面板.md", LEGACY_NOTES_FILES["写作面板.md"])
+RAG_INDEX_FILE = prefer_existing(NOTES_DIR, "检索索引.md", LEGACY_NOTES_FILES["检索索引.md"])
+STORY_STATE_FILE = prefer_existing(NOTES_DIR, "故事状态.md", LEGACY_NOTES_FILES["故事状态.md"])
+MEMORY_FILE = prefer_existing(NOTES_DIR, "短期记忆.md", LEGACY_NOTES_FILES["短期记忆.md"])
+HOOK_DEBTS_FILE = prefer_existing(NOTES_DIR, "伏笔债务表.md", LEGACY_NOTES_FILES["伏笔债务表.md"])
+
+CHAPTER_PLAN_FILE = outline_file("03_plot", "章节计划.md")
+CHARACTERS_FILE = outline_file("02_characters", "人物卡.md")
+RELATIONSHIP_FILE = outline_file("02_characters", "关系图.md")
+SECONDARY_ARCS_FILE = outline_file("03_plot", "支线.md")
+PREMISE_FILE = outline_file("00_core", "故事前提.md")
 
 STATUS_ORDER = {
     "drafted": 1,
@@ -27,12 +85,12 @@ STATUS_ORDER = {
     "projected": 4,
 }
 PROJECTED_FILES = [
-    "story_state.md",
-    "memory_scratchpad.md",
-    "hook_debts.md",
-    "chapter_commits.md",
-    "dashboard.md",
-    "rag_index.md",
+    "故事状态.md",
+    "短期记忆.md",
+    "伏笔债务表.md",
+    "章节提交日志.md",
+    "写作面板.md",
+    "检索索引.md",
 ]
 DEBT_STATE_PRIORITY = {
     "已埋下": 1,
@@ -226,9 +284,9 @@ def collect_chapter_info(
     overrides: Dict[str, str],
 ) -> ChapterInfo:
     chapter = chapter_dir.name
-    draft_done = has_meaningful_content(chapter_dir / "draft.md")
-    review_done = has_meaningful_content(chapter_dir / "review.md")
-    retro_sections = parse_sections(read_text(chapter_dir / "retro.md"))
+    draft_done = has_meaningful_content(chapter_file(chapter_dir, DRAFT_FILE))
+    review_done = has_meaningful_content(chapter_file(chapter_dir, REVIEW_FILE))
+    retro_sections = parse_sections(read_text(chapter_file(chapter_dir, RETRO_FILE)))
     retro_done = retro_has_projectable_content(retro_sections)
     detected_status = detect_base_status(draft_done, review_done, retro_done)
 
@@ -239,11 +297,11 @@ def collect_chapter_info(
     if chapter in overrides:
         forced = overrides[chapter]
         if forced == "projected" and STATUS_ORDER[detected_status] < STATUS_ORDER["accepted"]:
-            raise SystemExit(f"{chapter} 还不满足 projected 条件：需要 draft/review/retro 都有实质内容。")
+            raise SystemExit(f"{chapter} 还不满足 projected 条件：需要 `正文.md`、`审稿.md`、`复盘.md` 都有实质内容。")
         if forced == "accepted" and STATUS_ORDER[detected_status] < STATUS_ORDER["accepted"]:
-            raise SystemExit(f"{chapter} 还不满足 accepted 条件：需要 draft/review/retro 都有实质内容。")
+            raise SystemExit(f"{chapter} 还不满足 accepted 条件：需要 `正文.md`、`审稿.md`、`复盘.md` 都有实质内容。")
         if forced == "reviewed" and STATUS_ORDER[detected_status] < STATUS_ORDER["reviewed"]:
-            raise SystemExit(f"{chapter} 还不满足 reviewed 条件：需要 draft 与 review 都有实质内容。")
+            raise SystemExit(f"{chapter} 还不满足 reviewed 条件：需要 `正文.md` 与 `审稿.md` 都有实质内容。")
         final_status = forced
 
     facts = extract_bullets(retro_sections.get("本章已经发生的事实", []))
@@ -305,17 +363,17 @@ def build_commit_markdown(chapters: List[ChapterInfo]) -> str:
         "# 章节提交日志",
         "",
         "> 这个文件用于记录章节从“单章文件”进入“全局状态层”的正式提交动作。",
-        "> 只有完成 `draft + review + retro` 的章节，才应进入 `accepted` 或 `projected`。",
+        "> 只有完成 `正文 + 审稿 + 复盘` 的章节，才应进入 `accepted` 或 `projected`。",
         "",
         "## 状态说明",
         "- `drafted`：已开始正文，但未完成审稿。",
-        "- `reviewed`：已完成 `review.md`，但仍可能需要改。",
+        "- `reviewed`：已完成 `审稿.md`，但仍可能需要改。",
         "- `accepted`：本章作为当前可继续连写版本被接受。",
-        "- `projected`：本章事实已同步进 `story_state.md`、`memory_scratchpad.md`、`hook_debts.md` 等投影文件。",
+        "- `projected`：本章事实已同步进 `故事状态.md`、`短期记忆.md`、`伏笔债务表.md` 等投影文件。",
         "",
         "## 当前提交表",
         "",
-        "| 章节 | 当前状态 | draft | review | retro | 已投影文件 | 本章新增事实摘要 | 本章新增债务 | 本章兑现债务 | 备注 |",
+        "| 章节 | 当前状态 | 正文 | 审稿 | 复盘 | 已投影文件 | 本章新增事实摘要 | 本章新增债务 | 本章兑现债务 | 备注 |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for info in chapters:
@@ -334,11 +392,11 @@ def build_commit_markdown(chapters: List[ChapterInfo]) -> str:
         )
         note_bits = []
         if not info.draft_done:
-            note_bits.append("draft 待补正文")
+            note_bits.append("正文 待补正文")
         if info.draft_done and not info.review_done:
-            note_bits.append("review 待补实")
+            note_bits.append("审稿 待补实")
         if info.review_done and not info.retro_done:
-            note_bits.append("retro 待补实")
+            note_bits.append("复盘 待补实")
         if info.final_status == "projected":
             note_bits.append("已完成自动投影")
         note = "；".join(note_bits) if note_bits else "状态可继续推进"
@@ -353,7 +411,7 @@ def build_commit_markdown(chapters: List[ChapterInfo]) -> str:
         [
             "",
             "## 提交规则",
-            "- 章节未完成 `review.md`，不要标成 `accepted`。",
+            "- 章节未完成 `审稿.md`，不要标成 `accepted`。",
             "- 章节未同步状态层，不能标成 `projected`。",
             "- 如果章节在 accepted 后又大改，重新执行一次 `project`，避免状态层与正文脱节。",
         ]
@@ -366,7 +424,7 @@ def refresh_story_state_block(chapters: List[ChapterInfo]) -> None:
     if not projected:
         body = "- 当前还没有进入 `projected` 的章节。"
     else:
-        lines = ["- 以下内容来自已投影章节的 `retro.md`。", ""]
+        lines = ["- 以下内容来自已投影章节的 `复盘.md`。", ""]
         for info in projected[-5:]:
             lines.append(f"### `{info.chapter}`")
             lines.extend([f"- 已确认事实：{item}" for item in info.facts[:5]] or ["- 已确认事实：无"])
@@ -406,7 +464,7 @@ def refresh_hook_debts_block(chapters: List[ChapterInfo]) -> None:
     body = (
         "\n".join([f"- {item}" for item in change_log])
         if change_log
-        else "- 当前还没有从 `retro.md` 自动识别到新增或兑现的债务。"
+        else "- 当前还没有从 `复盘.md` 自动识别到新增或兑现的债务。"
     )
     upsert_managed_block(HOOK_DEBTS_FILE, "PROJECTED_DEBTS", "自动投影变更", body)
 
@@ -475,7 +533,7 @@ def build_debt_table_markdown(rows: List[dict]) -> str:
         "# 伏笔与债务追踪表",
         "",
         "> 这个文件只追踪“已埋下、待推进、待兑现、已兑现”的结构化债务。",
-        "> 它不替代 `chapter_plan.md`，也不替代单章 `retro.md`。",
+        "> 它不替代 `章节计划.md`，也不替代单章 `复盘.md`。",
         "",
         "## 状态说明",
         "- `已埋下`：已经明确落到章纲、章节闭环或状态层中的债务。",
@@ -505,8 +563,8 @@ def build_debt_table_markdown(rows: List[dict]) -> str:
         [
             "",
             "## 更新规则",
-            "- 每章 `retro.md` 完成后，检查是否有新债务需要入表。",
-            "- 任何债务状态变化，都要同时更新 `story_state.md` 或 `memory_scratchpad.md` 的对应描述。",
+            "- 每章 `复盘.md` 完成后，检查是否有新债务需要入表。",
+            "- 任何债务状态变化，都要同时更新 `故事状态.md` 或 `短期记忆.md` 的对应描述。",
             "- 如果某条债务已废弃，不删除，改为 `已废弃` 并写明原因。",
         ]
     )
@@ -563,7 +621,7 @@ def update_debt_rows(base_rows: List[dict], chapters: List[ChapterInfo]) -> Tupl
                         "actual": debt["actual"] or f"`{info.chapter}`",
                         "people": debt["people"],
                         "method": debt["method"],
-                        "note": debt["note"] or "由 retro 自动补建的已兑现债务",
+                        "note": debt["note"] or "由复盘自动补建的已兑现债务",
                     }
                 )
                 change_log.append(f"`{info.chapter}` 补建并兑现债务 `{name}`")
@@ -597,11 +655,11 @@ def build_dashboard_markdown(chapters: List[ChapterInfo], debts: List[dict]) -> 
     pending = []
     for info in chapters:
         if not info.draft_done:
-            pending.append(f"`{info.chapter}/draft.md` 待补正文")
+            pending.append(f"`{info.chapter}/{DRAFT_FILE}` 待补正文")
         elif not info.review_done:
-            pending.append(f"`{info.chapter}/review.md` 待补写后检查")
+            pending.append(f"`{info.chapter}/{REVIEW_FILE}` 待补写后检查")
         elif not info.retro_done:
-            pending.append(f"`{info.chapter}/retro.md` 待补事实沉淀")
+            pending.append(f"`{info.chapter}/{RETRO_FILE}` 待补事实沉淀")
         elif info.final_status != "projected":
             pending.append(f"`{info.chapter}` 已可接受，待执行自动投影")
     open_debts = [row for row in debts if row["state"] not in {"已兑现", "已废弃"}]
@@ -617,7 +675,7 @@ def build_dashboard_markdown(chapters: List[ChapterInfo], debts: List[dict]) -> 
         "## 当前写作进度",
         f"- 当前已发现章节目录：{', '.join(f'`{name}`' for name in active) if active else '无'}",
         f"- 当前已进入 `projected` 的章节：{', '.join(f'`{name}`' for name in recent_projected) if recent_projected else '无'}",
-        "- 当前已建立的全局状态层：`story_state / memory_scratchpad / hook_debts / chapter_commits / rag_index`",
+        "- 当前已建立的全局状态层：`故事状态 / 短期记忆 / 伏笔债务表 / 章节提交日志 / 检索索引`",
         "",
         "## 当前技能分工",
         "- `novel-consistency`：策划、设定、一致性统筹",
@@ -636,15 +694,15 @@ def build_dashboard_markdown(chapters: List[ChapterInfo], debts: List[dict]) -> 
         [
             "",
             "## 当前最该回看的文件",
-            "- `outline/03_plot/chapter_plan.md`",
-            "- `outline/02_characters/characters.md`",
-            "- `outline/01_world/map.md`",
-        "- `outline/04_secrets/hidden_logic.md`",
-        "- `outline/05_style/style_guide.md`",
-            "- `notes/story_state.md`",
-            "- `notes/memory_scratchpad.md`",
-            "- `notes/hook_debts.md`",
-            "- `notes/chapter_commits.md`",
+            "- `outline/03_plot/章节计划.md`",
+            "- `outline/02_characters/人物卡.md`",
+            "- `outline/01_world/地图.md`",
+            "- `outline/04_secrets/隐线逻辑.md`",
+            "- `outline/05_style/文风指南.md`",
+            "- `notes/故事状态.md`",
+            "- `notes/短期记忆.md`",
+            "- `notes/伏笔债务表.md`",
+            "- `notes/章节提交日志.md`",
             "",
             "## 最近投影章节",
         ]
@@ -663,14 +721,14 @@ def build_dashboard_markdown(chapters: List[ChapterInfo], debts: List[dict]) -> 
 
 def build_rag_index_markdown(chapters: List[ChapterInfo], debts: List[dict]) -> str:
     chapter_plan_heads = heading_titles(
-        OUTLINE_DIR / "03_plot" / "chapter_plan.md",
+        CHAPTER_PLAN_FILE,
         pattern=r"^###\s+(.*)$",
         limit=20,
     )
-    character_heads = heading_titles(OUTLINE_DIR / "02_characters" / "characters.md", limit=16)
-    relation_heads = heading_titles(OUTLINE_DIR / "02_characters" / "relationship_map.md", limit=16)
-    arc_heads = heading_titles(OUTLINE_DIR / "03_plot" / "secondary_arcs.md", limit=12)
-    core_heads = heading_titles(OUTLINE_DIR / "00_core" / "premise.md", limit=8)
+    character_heads = heading_titles(CHARACTERS_FILE, limit=16)
+    relation_heads = heading_titles(RELATIONSHIP_FILE, limit=16)
+    arc_heads = heading_titles(SECONDARY_ARCS_FILE, limit=12)
+    core_heads = heading_titles(PREMISE_FILE, limit=8)
     open_debts = [row for row in debts if row["state"] not in {"已兑现", "已废弃"}]
     open_debts.sort(
         key=lambda row: (
@@ -679,7 +737,7 @@ def build_rag_index_markdown(chapters: List[ChapterInfo], debts: List[dict]) -> 
         )
     )
     chapter_status_lines = [
-        f"- `{info.chapter}`：{info.final_status} / draft={'是' if info.draft_done else '否'} / review={'是' if info.review_done else '否'} / retro={'是' if info.retro_done else '否'}"
+        f"- `{info.chapter}`：{info.final_status} / 正文={'是' if info.draft_done else '否'} / 审稿={'是' if info.review_done else '否'} / 复盘={'是' if info.retro_done else '否'}"
         for info in chapters
     ]
     grep_hints = [
@@ -698,22 +756,22 @@ def build_rag_index_markdown(chapters: List[ChapterInfo], debts: List[dict]) -> 
         "",
         "## 快速入口",
         "### 如果现在要写正文",
-        "- `notes/dashboard.md`",
-        "- `notes/memory_scratchpad.md`",
-        "- `notes/hook_debts.md`",
-        "- `outline/03_plot/chapter_plan.md`",
-        "- `outline/02_characters/characters.md`",
+        "- `notes/写作面板.md`",
+        "- `notes/短期记忆.md`",
+        "- `notes/伏笔债务表.md`",
+        "- `outline/03_plot/章节计划.md`",
+        "- `outline/02_characters/人物卡.md`",
         "",
         "### 如果现在要查人设是否割裂",
-        "- `outline/02_characters/characters.md`",
-        "- `outline/02_characters/relationship_map.md`",
-        "- `notes/story_state.md`",
-        "- `notes/memory_scratchpad.md`",
+        "- `outline/02_characters/人物卡.md`",
+        "- `outline/02_characters/关系图.md`",
+        "- `notes/故事状态.md`",
+        "- `notes/短期记忆.md`",
         "",
         "### 如果现在要查伏笔和回收区间",
-        "- `notes/hook_debts.md`",
-        "- `notes/chapter_commits.md`",
-        "- `outline/03_plot/chapter_plan.md`",
+        "- `notes/伏笔债务表.md`",
+        "- `notes/章节提交日志.md`",
+        "- `outline/03_plot/章节计划.md`",
         "",
         "## 章节状态索引",
     ]
@@ -721,34 +779,34 @@ def build_rag_index_markdown(chapters: List[ChapterInfo], debts: List[dict]) -> 
     lines.extend(["", "## 按章节检索"])
     for info in chapters:
         lines.append(f"### `{info.chapter}`")
-        lines.append(f"- `chapters/{info.chapter}/prewrite.md`")
-        lines.append(f"- `chapters/{info.chapter}/scene_cards.md`")
-        lines.append(f"- `chapters/{info.chapter}/draft.md`")
-        lines.append(f"- `chapters/{info.chapter}/review.md`")
-        lines.append(f"- `chapters/{info.chapter}/retro.md`")
+        lines.append(f"- `chapters/{info.chapter}/{PREWRITE_FILE}`")
+        lines.append(f"- `chapters/{info.chapter}/{SCENE_CARDS_FILE}`")
+        lines.append(f"- `chapters/{info.chapter}/{DRAFT_FILE}`")
+        lines.append(f"- `chapters/{info.chapter}/{REVIEW_FILE}`")
+        lines.append(f"- `chapters/{info.chapter}/{RETRO_FILE}`")
     lines.extend(["", "## 按任务检索", "### 如果要继续推进当前开篇章节"])
     active_chapter = chapters[0].chapter if chapters else "ch_001"
     lines.extend(
         [
-            f"- `chapters/{active_chapter}/prewrite.md`",
-            f"- `chapters/{active_chapter}/scene_cards.md`",
-            "- `outline/03_plot/chapter_plan.md`",
-            "- `outline/02_characters/characters.md`",
-            "- `outline/01_world/map.md`",
-            "- `notes/story_state.md`",
-            "- `notes/memory_scratchpad.md`",
-            "- `notes/hook_debts.md`",
+            f"- `chapters/{active_chapter}/{PREWRITE_FILE}`",
+            f"- `chapters/{active_chapter}/{SCENE_CARDS_FILE}`",
+            "- `outline/03_plot/章节计划.md`",
+            "- `outline/02_characters/人物卡.md`",
+            "- `outline/01_world/地图.md`",
+            "- `notes/故事状态.md`",
+            "- `notes/短期记忆.md`",
+            "- `notes/伏笔债务表.md`",
             "",
             "### 如果要处理旧案 / 暗线 / 不能提前说破的信息",
-            "- `outline/04_secrets/hidden_logic.md`",
-            "- `outline/03_plot/storylines.md`",
-            "- `outline/03_plot/timeline.md`",
-            "- `notes/hook_debts.md`",
+            "- `outline/04_secrets/隐线逻辑.md`",
+            "- `outline/03_plot/故事线.md`",
+            "- `outline/03_plot/时间线.md`",
+            "- `notes/伏笔债务表.md`",
             "",
             "### 如果要查当前流程卡在哪",
-            "- `notes/chapter_commits.md`",
-            "- `notes/dashboard.md`",
-            "- `notes/story_state.md`",
+            "- `notes/章节提交日志.md`",
+            "- `notes/写作面板.md`",
+            "- `notes/故事状态.md`",
             "",
             "## 按人物检索",
         ]
@@ -770,47 +828,47 @@ def build_rag_index_markdown(chapters: List[ChapterInfo], debts: List[dict]) -> 
         [
             "",
             "## 按人物弧光检索",
-            "- `outline/03_plot/arcs/arc_female_lead.md`",
-            "- `outline/03_plot/arcs/arc_male_lead.md`",
+            "- `outline/03_plot/arcs/女主弧光.md`",
+            "- `outline/03_plot/arcs/男主弧光.md`",
         ]
     )
     lines.extend(["", "## 按世界规则检索"])
     lines.extend(
         [
-            "- `outline/00_core/premise.md`",
-            "- `outline/00_core/theme.md`",
-            "- `outline/00_core/tone.md`",
-            "- `outline/01_world/world.md`",
-            "- `outline/01_world/map.md`",
-            "- `outline/01_world/factions.md`",
-            "- `outline/01_world/political_mechanics.md`",
-            "- `outline/01_world/state_structure.md`",
-            "- `outline/04_secrets/hidden_logic.md`",
-            "- `outline/04_secrets/edict_flow.md`",
+            "- `outline/00_core/故事前提.md`",
+            "- `outline/00_core/主题.md`",
+            "- `outline/00_core/基调.md`",
+            "- `outline/01_world/世界观.md`",
+            "- `outline/01_world/地图.md`",
+            "- `outline/01_world/势力.md`",
+            "- `outline/01_world/政务机制.md`",
+            "- `outline/01_world/权力结构.md`",
+            "- `outline/04_secrets/隐线逻辑.md`",
+            "- `outline/04_secrets/诏令流转.md`",
         ]
     )
     lines.extend(
         [
             "",
             "## 按文风检索",
-            "- `outline/05_style/style_guide.md`",
-            "- `outline/05_style/sample_prose.md`",
-            "- `notes/writing_log.md`",
+            "- `outline/05_style/文风指南.md`",
+            "- `outline/05_style/文风样章.md`",
+            "- `notes/写作日志.md`",
         ]
     )
     lines.extend(["", "## 核心合同提示"])
-    lines.extend([f"- `{title}`" for title in core_heads] or ["- 当前未抽到 premise 标题。"])
+    lines.extend([f"- `{title}`" for title in core_heads] or ["- 当前未抽到故事前提标题。"])
     lines.extend(["", "## 按章纲片段检索"])
     lines.extend([f"- `{title}`" for title in chapter_plan_heads] or ["- 暂无章纲索引。"])
     lines.extend(
         [
             "",
             "## 按状态检索",
-            "- `notes/memory_scratchpad.md`：最近最容易忘的",
-            "- `notes/story_state.md`：当前长期运行时状态",
-            "- `notes/hook_debts.md`：当前待兑现伏笔 / 债务",
-            "- `notes/chapter_commits.md`：当前章节提交状态",
-            "- `notes/dashboard.md`：当前整体总览",
+            "- `notes/短期记忆.md`：最近最容易忘的",
+            "- `notes/故事状态.md`：当前长期运行时状态",
+            "- `notes/伏笔债务表.md`：当前待兑现伏笔 / 债务",
+            "- `notes/章节提交日志.md`：当前章节提交状态",
+            "- `notes/写作面板.md`：当前整体总览",
             "",
             "## 常用 grep 关键词",
         ]
@@ -840,7 +898,7 @@ def refresh_views(chapters: List[ChapterInfo]) -> None:
 def cmd_refresh(_: argparse.Namespace) -> None:
     chapters = collect_all_chapters()
     refresh_views(chapters)
-    print("Refreshed chapter commits, dashboard, index, and managed projection blocks.")
+    print("已刷新章节提交日志、写作面板、检索索引与各状态文件中的自动投影块。")
 
 
 def cmd_project(args: argparse.Namespace) -> None:

@@ -7,12 +7,42 @@ description: "Plans and checks novel structure, setup, and continuity. Invoke be
 
 用于小说项目的全局统筹与策划技能。它负责章纲、设定、人物弧光、地图、时间线和世界观的一致性，不负责直接执行章节正文写作；正文写作应交给 `novel-write`。
 
+## 工作模式规则
+
+默认工作模式是 `讨论模式`。本技能处理的是全局逻辑，默认先讨论和规划，不直接抢跑改真源。
+
+### 1. 讨论模式
+
+- 用户在比较剧情方案、试探设定是否成立、问“这样改会不会更顺”时，保持讨论模式。
+- 讨论模式下只分析利弊、指出冲突和风险，不动文件。
+
+### 2. 规划模式
+
+- 用户要求 `列一下怎么改章纲`、`给我一个设定修订方案`、`拆一下要改哪些文件` 时，进入规划模式。
+- 规划模式下输出文件级修改清单、联动影响和建议顺序，但仍不直接落文件。
+
+### 3. 执行模式
+
+- 只有当用户明确说 `开始改`、`按这个方案改`、`就这么落到文件里` 时，才能进入执行模式。
+- 进入执行模式后，才按一致性检查结果去修改相关真源文件。
+
+### 4. 复审模式
+
+- 用户要求 `总结这次改动`、`看看你改了哪些设定`、`给我 diff` 时，进入复审模式。
+- 复审模式下展示已改文件、联动影响和残留风险，不继续扩改。
+
+## 模式切换原则
+
+- 如果拿不准用户是想先聊方案，还是想正式改文件，默认停在 `讨论模式`。
+- 从 `讨论模式` 进入 `执行模式` 前，优先先经过 `规划模式`。
+- 不要因为发现设定冲突，就自动跨多个文件批量修正；先让用户确认方案。
+
 ## 何时触发
 
 出现以下任一情况时，优先调用本技能：
 
 - 用户要求修改 `outline/` 下的任意设定文件。
-- 用户要求调整 `chapter_plan.md`、`characters.md`、`relationship_map.md`、`timeline.md`、`map.md`、`storylines.md`、`premise.md` 等核心文档。
+- 用户要求调整 `章节计划.md`、`人物卡.md`、`关系图.md`、`时间线.md`、`地图.md`、`故事线.md`、`故事前提.md` 等核心文档。
 - 用户要求新增剧情、重排章节、强化钩子、调整反派、补人物关系、补世界观、补地图、补今昔线对应。
 - 用户要求修改某一章或某一段正文，且该段会牵动人物弧光、时空穿插、设定逻辑、场景调度，需要先做策划与一致性统筹。
 - 你准备进行任何“看起来只是局部，实际上会影响全局”的改动。
@@ -50,29 +80,29 @@ description: "Plans and checks novel structure, setup, and continuity. Invoke be
 
 做剧情改动前，按需至少查看以下文件中的相关部分：
 
-- `outline/03_plot/chapter_plan.md`
-- `outline/02_characters/characters.md`
-- `outline/02_characters/relationship_map.md`
-- `outline/03_plot/timeline.md`
-- `outline/01_world/map.md`
-- `outline/00_core/premise.md`
-- `outline/03_plot/storylines.md`
-- `outline/04_secrets/hidden_logic.md`
-- `outline/01_world/world.md`
-- `outline/01_world/factions.md`
-- `outline/01_world/political_mechanics.md`
-- `outline/01_world/state_structure.md`
-- `outline/03_plot/secondary_arcs.md`
-- `outline/03_plot/arcs/arc_female_lead.md`
-- `outline/03_plot/arcs/arc_male_lead.md`
+- `outline/03_plot/章节计划.md`
+- `outline/02_characters/人物卡.md`
+- `outline/02_characters/关系图.md`
+- `outline/03_plot/时间线.md`
+- `outline/01_world/地图.md`
+- `outline/00_core/故事前提.md`
+- `outline/03_plot/故事线.md`
+- `outline/04_secrets/隐线逻辑.md`
+- `outline/01_world/世界观.md`
+- `outline/01_world/势力.md`
+- `outline/01_world/政务机制.md`
+- `outline/01_world/权力结构.md`
+- `outline/03_plot/支线.md`
+- `outline/03_plot/arcs/女主弧光.md`
+- `outline/03_plot/arcs/男主弧光.md`
 - `她非良母.md`
 
 如果修改涉及具体章节正文，也要查看：
 
 - `chapters/` 下相关草稿
-- `chapters/_templates/chapter_prewrite.md`
-- `chapters/_templates/chapter_review.md`
-- `chapters/_templates/scene_card.md`
+- `chapters/_templates/写前任务书模板.md`
+- `chapters/_templates/审稿模板.md`
+- `chapters/_templates/场景卡模板.md`
 
 ## 工作流程
 
@@ -96,19 +126,19 @@ description: "Plans and checks novel structure, setup, and continuity. Invoke be
 
 至少完成以下检查：
 
-- 看 `chapter_plan.md`：确认改动所在章节前后主线和钩子。
-- 看 `characters.md`：确认人物性格、伤口、能力、说话方式是否支持这次改动。
-- 看 `relationship_map.md`：确认这场戏对人物关系推进是否成立。
-- 看 `map.md`：确认场景发生地、院落距离、出入路径、旁观者可能性是否合理。
-- 看 `timeline.md`：确认年龄、时序、先后因果不冲突。
-- 看 `premise.md` / `storylines.md`：确认改动仍服务全书主方向。
+- 看 `章节计划.md`：确认改动所在章节前后主线和钩子。
+- 看 `人物卡.md`：确认人物性格、伤口、能力、说话方式是否支持这次改动。
+- 看 `关系图.md`：确认这场戏对人物关系推进是否成立。
+- 看 `地图.md`：确认场景发生地、院落距离、出入路径、旁观者可能性是否合理。
+- 看 `时间线.md`：确认年龄、时序、先后因果不冲突。
+- 看 `故事前提.md` / `故事线.md`：确认改动仍服务全书主方向。
 
 如果改动涉及旧案、权谋、抚恤、北伐、门阀、太后、宗族、外家等，还要补看：
 
-- `hidden_logic.md`
-- `factions.md`
-- `political_mechanics.md`
-- `state_structure.md`
+- `隐线逻辑.md`
+- `势力.md`
+- `政务机制.md`
+- `权力结构.md`
 
 ### 3. 修改时必须同步考虑的六件事
 
@@ -136,7 +166,7 @@ description: "Plans and checks novel structure, setup, and continuity. Invoke be
 ### A. 场景检查
 
 - 这场戏发生在什么地方？
-- 地点是否与 `map.md` 一致？
+- 地点是否与 `地图.md` 一致？
 - 角色为什么会在这里？
 - 旁观者、下人、长辈、护卫是否会出现？
 - 时间是白天、夜里、祭礼、宴席、入宫、回府途中，是否和氛围匹配？
@@ -199,7 +229,7 @@ description: "Plans and checks novel structure, setup, and continuity. Invoke be
 2. 相关地图、人物、关系、时间线我看过了吗？
 3. 这一章是在提问、回答，还是收口？
 4. 这场戏会不会让别处设定撞车？
-5. 改完是否需要同步补 `characters.md`、`relationship_map.md`、`map.md`、`timeline.md` 或 `chapter_plan.md`？
+5. 改完是否需要同步补 `人物卡.md`、`关系图.md`、`地图.md`、`时间线.md` 或 `章节计划.md`？
 
 如果任一问题答不上来，就先补看文档，再动手。
 
@@ -209,20 +239,20 @@ description: "Plans and checks novel structure, setup, and continuity. Invoke be
 
 如果用户要把“第三章夜里对峙”改得更暧昧：
 
-- 先看 `chapter_plan.md` 确认这章承担什么功能。
-- 看 `map.md` 确认桓宁房、谢蘅院、桓朔住处之间的距离和走位。
-- 看 `characters.md` 确认桓朔此时是否已经会说出那种带刺台词。
-- 看 `relationship_map.md` 确认两人关系是否推进到可以出现这种试探。
+- 先看 `章节计划.md` 确认这章承担什么功能。
+- 看 `地图.md` 确认桓宁房、谢蘅院、桓朔住处之间的距离和走位。
+- 看 `人物卡.md` 确认桓朔此时是否已经会说出那种带刺台词。
+- 看 `关系图.md` 确认两人关系是否推进到可以出现这种试探。
 - 看前后章，确认这场戏后是否需要补更明确的钩子。
 
 ### 示例 2：新增反派动作
 
 如果用户要加“崔家往桓朔房里塞一个美貌聪明的丫头”：
 
-- 先看 `characters.md` 中崔三夫人的手法是否支持。
-- 看 `chapter_plan.md` 确认此时崔嬷嬷是否已退场、崔家是否已接棒。
-- 看 `relationship_map.md` 确认这件事会如何推动谢蘅、桓朔、崔家的关系。
-- 看 `map.md` 确认这个丫头住哪里、怎么进房、谢蘅为什么不能当场拒绝。
+- 先看 `人物卡.md` 中崔三夫人的手法是否支持。
+- 看 `章节计划.md` 确认此时崔嬷嬷是否已退场、崔家是否已接棒。
+- 看 `关系图.md` 确认这件事会如何推动谢蘅、桓朔、崔家的关系。
+- 看 `地图.md` 确认这个丫头住哪里、怎么进房、谢蘅为什么不能当场拒绝。
 - 改完后补同步文件，避免只在一个地方出现该设定。
 
 ### 示例 3：调整今昔线顺序
